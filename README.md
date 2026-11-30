@@ -26,3 +26,7 @@ display, the 4×5 button grid and the keyboard handling.
 
 Open `SimpleCalc.xcodeproj` in Xcode 26 or later and run the `SimpleCalc` scheme. It needs
 macOS 26.
+
+## License
+
+[MIT](LICENSE).
