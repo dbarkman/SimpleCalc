@@ -124,7 +124,7 @@ AC) before each row. Keys in `code` are typed on the keyboard; buttons are named
 | 10.3 | `5+3` ⌘C (no =) | `8` (the live result) |
 | 10.4 | Places = 2, `10/3=` ⌘C | `3.33` (no `≈`) |
 | 10.5 | `-1234` ⌘C | `-1234` |
-| 10.6 | Edit menu → Copy | Copies the display, same as ⌘C — check whether it is greyed out |
+| 10.6 | Edit menu → Copy | Copies the display, same as ⌘C |
 
 ## 11. Paste (⌘V)
 
@@ -147,7 +147,7 @@ Copy the "Clipboard" text from TextEdit first.
 | 11.13 | `(2+3)` | `4` | `=` | `20` (implicit ×) |
 | 11.14 | `5+3=` | `2` | `+1=` | `3` (paste after a result starts fresh) |
 | 11.15 | — | `-.5` | | `-0.5` |
-| 11.16 | Edit menu → Paste | | | Same as ⌘V — check whether it is greyed out |
+| 11.16 | Edit menu → Paste | | | Same as ⌘V |
 
 ## 12. Keyboard focus around text fields
 
@@ -155,7 +155,9 @@ Copy the "Clipboard" text from TextEdit first.
 |---|---|---|
 | 12.1 | Open History, type `rent` in Search, then click a calculator digit button and type `5` | Typed `5` reaches the calculator |
 | 12.2 | In Search, type `12` then press Delete | Deletes from the search text, not the calculator |
-| 12.3 | Edit a note, type text, press Return | Note behaves sensibly; the calculator does not run `=` |
+| 12.3 | Pencil → type `tip 15` (no click in the field) → Return | The field has focus, so the whole note is saved; then `3+3` Return gives `6` |
+| 12.6 | Pencil → type `draft` → Esc | Edit cancelled; the note is unchanged; the calculator is untouched |
+| 12.7 | Open Settings, press Esc | Popover closes; the calculator is unchanged |
 | 12.4 | In Search, ⌘C / ⌘V | Copies/pastes text in the search field, not the display |
 | 12.5 | Type `5+3`, open the Calendar popover, press Esc | Popover closes; the calculator still shows `8` |
 
@@ -175,7 +177,7 @@ Copy the "Clipboard" text from TextEdit first.
 | 13.10 | Double-click an entry | Display shows `2,468`, expr line shows `1,234 × 2`; `=` keeps `2,468` |
 | 13.11 | Calendar → Last 7 days | Calendar icon gets a checkmark; only recent entries shown |
 | 13.12 | Calendar → toggle off | All entries return |
-| 13.13 | ⋯ → Export CSV… → save | CSV has header `Date,Expression,Result,Favorite,Note`; the note `rent, split` is quoted |
+| 13.13 | ⋯ → Export CSV… → save | CSV has header `Date,Expression,Result,Favorite,Note`; the note `rent, split` is quoted; Result is a plain number (`2040`, `15.33`: no commas, no `≈`) |
 | 13.14 | ⋯ → Export PDF… → save | PDF titled "SimpleCalc History" lists the filtered entries, stars, notes |
 | 13.15 | Quit and relaunch | History, favorites, and notes persist |
 | 13.16 | ⋯ → Clear History… → Cancel | Nothing removed |

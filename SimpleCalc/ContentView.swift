@@ -6,6 +6,7 @@ struct ContentView: View {
     @State private var calc = Calculator()
     @State private var showHistory: Bool = false
     @State private var showSettings: Bool = false
+    @State private var showDateRange: Bool = false
     @State private var lockedSize: CGSize? = nil
     @AppStorage("decimalPlaces") private var decimalPlaces: Int = -1
     @FocusState private var focused: Bool
@@ -17,7 +18,7 @@ struct ContentView: View {
 
             if showHistory {
                 Divider()
-                HistoryPanel(calc: calc)
+                HistoryPanel(calc: calc, refocusCalculator: { focused = true }, showDateRange: $showDateRange)
                     .frame(width: 300)
                     .padding(14)
                     .transition(.move(edge: .trailing).combined(with: .opacity))
@@ -33,6 +34,8 @@ struct ContentView: View {
         }
         .onChange(of: decimalPlaces) { _, new in calc.decimalPlaces = new }
         .onKeyPress(phases: .down) { press in handleKey(press) }
+        .onCopyCommand { [NSItemProvider(object: copyText as NSString)] }
+        .onPasteCommand(of: [.plainText]) { _ in pasteIntoDisplay() }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
@@ -63,6 +66,8 @@ struct ContentView: View {
                 .frame(width: lockedSize?.width)
             ButtonGrid(calc: calc)
                 .fixedSize()
+                // Buttons don't take focus, so a click here would leave a History text field editing.
+                .simultaneousGesture(TapGesture().onEnded { focused = true })
         }
         .fixedSize(horizontal: true, vertical: true)
         .background {
@@ -76,15 +81,18 @@ struct ContentView: View {
     }
 
     private func handleKey(_ press: KeyPress) -> KeyPress.Result {
+        // Keys typed into a History search or note field belong to that field.
+        if NSApp.keyWindow?.firstResponder is NSText { return .ignored }
+        // While a popover is open, Esc closes it and other keys stay out of the calculator.
+        if showSettings || showDateRange {
+            guard press.key == .escape else { return .ignored }
+            showSettings = false
+            showDateRange = false
+            return .handled
+        }
         if press.modifiers.contains(.command) {
             guard let ch = press.characters.first else { return .ignored }
             switch ch {
-            case "c", "C":
-                copyDisplay()
-                return .handled
-            case "v", "V":
-                pasteIntoDisplay()
-                return .handled
             case "\u{7F}", "\u{8}":
                 calc.clear()
                 return .handled
@@ -148,12 +156,11 @@ struct ContentView: View {
         }
     }
 
-    private func copyDisplay() {
-        let raw = calc.display
+    /// The display as a plain number: no `≈` and no grouping commas.
+    private var copyText: String {
+        calc.display
             .replacingOccurrences(of: "≈ ", with: "")
             .replacingOccurrences(of: ",", with: "")
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(raw, forType: .string)
     }
 
     private func pasteIntoDisplay() {
@@ -231,9 +238,7 @@ private struct ButtonGrid: View {
                 CalcButton(label: "0") { calc.digit(0) }
                 CalcButton(label: ".") { calc.decimal() }
                 CalcButton(label: "⌫", role: .utility) { calc.backspace() }
-                    .keyboardShortcut(.delete, modifiers: [])
                 CalcButton(label: "=", role: .equals) { calc.equals() }
-                    .keyboardShortcut(.return, modifiers: [])
             }
         }
     }
@@ -270,10 +275,13 @@ private struct CalcButton: View {
 
 private struct HistoryPanel: View {
     let calc: Calculator
+    /// Hands the keyboard back to the calculator when a note edit ends.
+    let refocusCalculator: () -> Void
+    @FocusState private var noteFocused: Bool
     @State private var showClearConfirm: Bool = false
     @State private var searchText: String = ""
     @State private var favoritesOnly: Bool = false
-    @State private var showDateRange: Bool = false
+    @Binding var showDateRange: Bool
     @State private var startDate: Date = Calendar.current.date(byAdding: .day, value: -30, to: Date()) ?? Date()
     @State private var endDate: Date = Date()
     @State private var dateRangeActive: Bool = false
@@ -470,14 +478,16 @@ private struct HistoryPanel: View {
                     TextField("Note", text: $noteDraft)
                         .textFieldStyle(.roundedBorder)
                         .controlSize(.small)
+                        .focused($noteFocused)
+                        .onSubmit { endNoteEdit(saving: entry.id) }
+                        .onExitCommand { endNoteEdit(saving: nil) }
                     Button("Save") {
-                        calc.setNote(id: entry.id, noteDraft)
-                        editingNoteId = nil
+                        endNoteEdit(saving: entry.id)
                     }
                     .buttonStyle(.borderless)
                     .controlSize(.small)
                     Button("Cancel") {
-                        editingNoteId = nil
+                        endNoteEdit(saving: nil)
                     }
                     .buttonStyle(.borderless)
                     .controlSize(.small)
@@ -497,6 +507,8 @@ private struct HistoryPanel: View {
                     Button {
                         noteDraft = entry.note
                         editingNoteId = entry.id
+                        // The field exists only after this update, so focus it on the next turn.
+                        DispatchQueue.main.async { noteFocused = true }
                     } label: {
                         Image(systemName: entry.note.isEmpty ? "square.and.pencil" : "pencil")
                             .font(.caption2)
@@ -532,7 +544,9 @@ private struct HistoryPanel: View {
         var csv = "Date,Expression,Result,Favorite,Note\n"
         let fmt = ISO8601DateFormatter()
         for entry in filtered {
-            let cells = [fmt.string(from: entry.date), entry.expression, entry.result, entry.favorite ? "yes" : "no", entry.note]
+            // Result as a plain number (no ≈ or grouping) so spreadsheets can sum it.
+            let result = entry.result.replacingOccurrences(of: "≈ ", with: "").replacingOccurrences(of: ",", with: "")
+            let cells = [fmt.string(from: entry.date), entry.expression, result, entry.favorite ? "yes" : "no", entry.note]
             csv += cells.map { csvEscape($0) }.joined(separator: ",") + "\n"
         }
         try? csv.write(to: url, atomically: true, encoding: .utf8)
@@ -564,6 +578,14 @@ private struct HistoryPanel: View {
             ctx.endPDFPage()
             ctx.closePDF()
         }
+    }
+
+    /// Saves the draft to `id` (nil cancels), closes the editor and returns keys to the calculator.
+    private func endNoteEdit(saving id: UUID?) {
+        if let id { calc.setNote(id: id, noteDraft) }
+        editingNoteId = nil
+        noteFocused = false
+        refocusCalculator()
     }
 }
 

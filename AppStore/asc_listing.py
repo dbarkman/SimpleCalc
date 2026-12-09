@@ -5,7 +5,7 @@
 
 Sets the subtitle and privacy policy URL, both categories, the version's description, keywords,
 promotional text, support and marketing URLs, copyright, content rights, the age rating (every
-content question None), attaches build 1 and uploads the screenshots. Price, availability, the
+content question None), attaches the newest valid build and replaces the screenshots. Price, availability, the
 App Privacy answers and the review contact are left to App Store Connect's web pages.
 """
 import hashlib
@@ -85,7 +85,10 @@ def main():
         "contentRightsDeclaration": "DOES_NOT_USE_THIRD_PARTY_CONTENT"}}})
 
     version = get(f"/v1/apps/{APP}/appStoreVersions", {"filter[versionString]": "1.0"})["data"][0]
-    build = get("/v1/builds", {"filter[app]": APP, "filter[version]": "1"})["data"][0]
+    builds = get("/v1/builds", {"filter[app]": APP, "filter[preReleaseVersion.version]": "1.0",
+                                "filter[processingState]": "VALID", "limit": "50"})["data"]
+    build = max(builds, key=lambda b: int(b["attributes"]["version"]))
+    print(f"build: {build['attributes']['version']}\n")
     send("PATCH", f"/v1/appStoreVersions/{version['id']}", {"data": {
         "type": "appStoreVersions", "id": version["id"],
         "attributes": {"copyright": row("Copyright")},
@@ -101,9 +104,12 @@ def main():
     sets = get(f"/v1/appStoreVersionLocalizations/{vloc['id']}/appScreenshotSets",
                {"include": "appScreenshots"})
     desktop = next((x for x in sets["data"] if x["attributes"]["screenshotDisplayType"] == "APP_DESKTOP"), None)
-    if desktop and desktop["relationships"]["appScreenshots"]["data"]:
-        print("screenshots: the desktop set already has screenshots; skipped\n")
-        return
+    for old in (desktop or {}).get("relationships", {}).get("appScreenshots", {}).get("data", []):
+        print(f"DELETE /v1/appScreenshots/{old['id']}\n")
+        if WRITE:
+            s, r = call("DELETE", f"/v1/appScreenshots/{old['id']}")
+            if s != 204:
+                sys.exit(f"DELETE returned {s}: {r}")
     if desktop is None:
         r = send("POST", "/v1/appScreenshotSets", {"data": {
             "type": "appScreenshotSets", "attributes": {"screenshotDisplayType": "APP_DESKTOP"},
