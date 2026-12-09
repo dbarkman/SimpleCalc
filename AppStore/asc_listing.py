@@ -65,14 +65,15 @@ def main():
             "secondaryCategory": {"data": {"type": "appCategories", "id": "PRODUCTIVITY"}}}}})
 
     decl = get(f"/v1/appInfos/{info['id']}/ageRatingDeclaration")["data"]
+    # Unset answers come back null, so their type is not visible; these are the yes/no questions.
+    yes_no = {"advertising", "ageAssurance", "datingAndRelationships", "gambling", "healthOrWellnessTopics",
+              "lootBox", "messagingAndChat", "parentalControls", "sharedLocation", "socialMedia",
+              "socialMediaAgeRestricted", "unrestrictedWebAccess", "userGeneratedContent"}
     attrs = {}
     for k, v in decl["attributes"].items():
-        if isinstance(v, bool) or (v is None and k.startswith(("is", "has", "advertising", "lootBox",
-                                                                 "gambling", "unrestricted", "messaging",
-                                                                 "userGenerated", "parentalControls",
-                                                                 "ageAssurance", "healthOrWellness"))):
+        if isinstance(v, bool) or (v is None and (k in yes_no or k.startswith(("is", "has")))):
             attrs[k] = False
-        elif k.endswith("Override") or k in ("ageRatingOverride", "ageRatingOverrideV2", "koreaAgeRatingOverride",
+        elif k.endswith(("Override", "Number", "Url")) or k in ("ageRatingOverride", "ageRatingOverrideV2", "koreaAgeRatingOverride",
                                              "kidsAgeBand", "developerAgeRatingInfoUrl"):
             continue
         else:
