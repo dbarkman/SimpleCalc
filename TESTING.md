@@ -103,16 +103,19 @@ AC) before each row. Keys in `code` are typed on the keyboard; buttons are named
 | 8.2 | `5/0=+` | `Error` (operators are ignored on Error) |
 | 8.3 | `5/0=+1=` | `1` (the digit starts fresh) |
 
-## 9. Settings (gear button)
+## 9. Settings (⌘,)
 
 | # | Step | Expected |
 |---|---|---|
-| 9.1 | Click gear | Popover with Decimal Places picker (Unlimited, 0–10) |
+| 9.1 | SimpleCalc ▸ Settings… or ⌘, | Settings window opens: Decimal places (Unlimited, 0–10) and six App Icon choices; the main window has no gear button |
 | 9.2 | Places = 2, `1/3=` | `≈ 0.33` |
 | 9.3 | Places = 2, `1/4=` | `0.25` |
 | 9.4 | Places = 2, `2*3=` | `6.00` |
 | 9.5 | Places = 0, `7/2=` | `≈ 4` |
 | 9.6 | Quit and relaunch | Decimal Places choice is kept |
+| 9.7 | Click each App Icon choice | The choice gets a blue outline and the Dock icon changes to match; Amber puts back the standard icon |
+| 9.8 | Pick Mint, quit and relaunch | Mint is still selected and the Dock icon is Mint once the app finishes launching |
+| 9.9 | Close Settings, press ⌘, again | The same window reopens |
 | 9.7 | Set back to Unlimited, `10/3=` | `3.33333333333333` |
 
 ## 10. Copy (⌘C)
@@ -157,7 +160,7 @@ Copy the "Clipboard" text from TextEdit first.
 | 12.2 | In Search, type `12` then press Delete | Deletes from the search text, not the calculator |
 | 12.3 | Pencil → type `tip 15` (no click in the field) → Return | The field has focus, so the whole note is saved; then `3+3` Return gives `6` |
 | 12.6 | Pencil → type `draft` → Esc | Edit cancelled; the note is unchanged; the calculator is untouched |
-| 12.7 | Open Settings, press Esc | Popover closes; the calculator is unchanged |
+| 12.7 | Press ⌘, then type `5` in the Settings window | Nothing reaches the calculator; close Settings and the calculator is unchanged |
 | 12.4 | In Search, ⌘C / ⌘V | Copies/pastes text in the search field, not the display |
 | 12.5 | Type `5+3`, open the Calendar popover, press Esc | Popover closes; the calculator still shows `8` |
 

@@ -5,7 +5,6 @@ import UniformTypeIdentifiers
 struct ContentView: View {
     @State private var calc = Calculator()
     @State private var showHistory: Bool = false
-    @State private var showSettings: Bool = false
     @State private var showDateRange: Bool = false
     @State private var lockedSize: CGSize? = nil
     @AppStorage("decimalPlaces") private var decimalPlaces: Int = -1
@@ -37,17 +36,6 @@ struct ContentView: View {
         .onCopyCommand { [NSItemProvider(object: copyText as NSString)] }
         .onPasteCommand(of: [.plainText]) { _ in pasteIntoDisplay() }
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    showSettings.toggle()
-                } label: {
-                    Label("Settings", systemImage: "gearshape")
-                }
-                .help("Settings")
-                .popover(isPresented: $showSettings, arrowEdge: .top) {
-                    SettingsView()
-                }
-            }
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     withAnimation(.snappy) { showHistory.toggle() }
@@ -84,9 +72,8 @@ struct ContentView: View {
         // Keys typed into a History search or note field belong to that field.
         if NSApp.keyWindow?.firstResponder is NSText { return .ignored }
         // While a popover is open, Esc closes it and other keys stay out of the calculator.
-        if showSettings || showDateRange {
+        if showDateRange {
             guard press.key == .escape else { return .ignored }
-            showSettings = false
             showDateRange = false
             return .handled
         }
@@ -619,36 +606,6 @@ private struct HistoryPDFView: View {
                 Divider()
             }
         }
-    }
-}
-
-private struct SettingsView: View {
-    @AppStorage("decimalPlaces") private var decimalPlaces: Int = -1
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Settings")
-                .font(.headline)
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Decimal Places")
-                    .font(.subheadline)
-                Picker("Decimal Places", selection: $decimalPlaces) {
-                    Text("Unlimited").tag(-1)
-                    ForEach(0...10, id: \.self) { n in
-                        Text("\(n)").tag(n)
-                    }
-                }
-                .pickerStyle(.menu)
-                .labelsHidden()
-                Text("When a result is rounded, the display shows ≈ before the number.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .padding(16)
-        .frame(width: 260)
     }
 }
 

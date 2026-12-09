@@ -35,6 +35,7 @@ THE CALCULATOR
 • Percent works the way you expect: 200 + 10% is 220, 200 − 10% is 180.
 • Choose how many decimal places to show. When a result is rounded, a ≈ tells you.
 • Press Delete right after a long decimal result to round it to cents.
+• Pick from six app icons in Settings, from a glowing π to a classic keypad.
 
 THE HISTORY
 • Every calculation is saved, grouped by day, with a running total for each day.
