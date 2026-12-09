@@ -15,6 +15,8 @@ The Mac App Store listing for SimpleCalc (App Store Connect app 6844830217, bund
 | Support URL | https://redmesastudios.com/contact |
 | Marketing URL | https://redmesastudios.com/ |
 | Copyright | 2026 Red Mesa Studios. All rights reserved. |
+| Price | Free |
+| Availability | Every territory except mainland China, plus new territories |
 | Age rating | 4+ (every content question answered None) |
 | App privacy | Data Not Collected |
 
