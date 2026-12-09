@@ -157,6 +157,7 @@ Copy the "Clipboard" text from TextEdit first.
 | 12.2 | In Search, type `12` then press Delete | Deletes from the search text, not the calculator |
 | 12.3 | Edit a note, type text, press Return | Note behaves sensibly; the calculator does not run `=` |
 | 12.4 | In Search, ⌘C / ⌘V | Copies/pastes text in the search field, not the display |
+| 12.5 | Type `5+3`, open the Calendar popover, press Esc | Popover closes; the calculator still shows `8` |
 
 ## 13. History panel (clock button)
 
