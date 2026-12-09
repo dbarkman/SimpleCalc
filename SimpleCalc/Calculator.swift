@@ -54,29 +54,86 @@ final class Calculator {
     var decimalPlaces: Int = -1  // -1 = unlimited
     var roundOverride: Int? = nil  // one-shot post-equals rounding via backspace
 
-    init() {
+    /// The region whose number style the display uses. Numbers inside the calculator, in
+    /// tokens and in saved history are always plain ("1234.5"); the region only changes
+    /// how they're shown, copied and pasted.
+    var locale: Locale
+
+    init(locale: Locale = .autoupdatingCurrent) {
+        self.locale = locale
         history = Self.loadHistory()
     }
 
-    var display: String {
+    /// The region's separators with Western digits, matching the keypad.
+    private var numberLocale: Locale {
+        var parts = Locale.Components(locale: locale)
+        parts.numberingSystem = "latn"
+        return Locale(components: parts)
+    }
+
+    /// The region's decimal separator ("." or ",").
+    var decimalSeparator: String { numberLocale.decimalSeparator ?? "." }
+
+    private var groupingSeparator: String { numberLocale.groupingSeparator ?? "," }
+
+    /// The display in the region's style.
+    var display: String { localized(plainDisplay) }
+
+    /// The display in plain form: "1234.5", "≈ 0.333333333333333" or "Error".
+    var plainDisplay: String {
         if !current.isEmpty {
             if let last = tokens.last, case .op = last, Double(current) != nil {
                 var trial = tokens
                 trial.append(.number(current))
-                if let v = evaluateTokens(trial) { return format(v) }
+                if let v = evaluateTokens(trial) { return plain(v) }
             }
-            return displayFormat(current)
+            return current
         }
-        if let r = lastResult { return format(r) }
+        if let r = lastResult { return plain(r) }
         if let last = tokens.last {
-            if case .number(let s) = last { return displayFormat(s) }
-            if let v = evaluate() { return format(v) }
+            if case .number(let s) = last { return s }
+            if let v = evaluate() { return plain(v) }
         }
         return "0"
     }
 
-    var expressionText: String {
-        var out = tokens.map { tok -> String in
+    /// What Copy puts on the clipboard: the display without ≈ or grouping, in the
+    /// region's decimal style, so it pastes into the user's own spreadsheet as a number.
+    var copyText: String {
+        Self.stripApprox(plainDisplay).replacingOccurrences(of: ".", with: decimalSeparator)
+    }
+
+    /// A plain number (optionally led by "≈ ") in the region's style.
+    func localized(_ plain: String) -> String {
+        plain.hasPrefix("≈ ") ? "≈ " + displayFormat(Self.stripApprox(plain)) : displayFormat(plain)
+    }
+
+    /// A history entry's expression in the region's style.
+    func expressionText(for entry: HistoryEntry) -> String {
+        entry.tokens.isEmpty ? entry.expression : text(of: entry.tokens)
+    }
+
+    /// A history entry's result in the region's style.
+    func resultText(for entry: HistoryEntry) -> String {
+        localized(entry.result.replacingOccurrences(of: ",", with: ""))
+    }
+
+    /// The numeric value of a saved history result, for totals and export.
+    static func value(ofResult result: String) -> Double? {
+        Double(plainResult(result))
+    }
+
+    /// A saved history result as a plain number, without ≈ or grouping.
+    static func plainResult(_ result: String) -> String {
+        stripApprox(result).replacingOccurrences(of: ",", with: "")
+    }
+
+    private static func stripApprox(_ s: String) -> String {
+        s.hasPrefix("≈ ") ? String(s.dropFirst(2)) : s
+    }
+
+    private func text(of tokens: [Token]) -> String {
+        tokens.map { tok -> String in
             switch tok {
             case .number(let s): return displayFormat(s)
             case .op(let o): return o.rawValue
@@ -86,6 +143,10 @@ final class Calculator {
         }.joined(separator: " ")
             .replacingOccurrences(of: "( ", with: "(")
             .replacingOccurrences(of: " )", with: ")")
+    }
+
+    var expressionText: String {
+        var out = text(of: tokens)
         if !current.isEmpty {
             if let last = tokens.last, case .op = last {
                 out += " " + displayFormat(current)
@@ -135,7 +196,7 @@ final class Calculator {
         guard !tokens.isEmpty, let v = evaluate() else { return }
         let hasOp = tokens.contains { if case .op = $0 { return true } else { return false } }
         let expr = expressionText
-        let resStr = format(v)
+        let resStr = plain(v)
         if hasOp { recordHistory(expression: expr, result: resStr, tokens: tokens) }
         lastResult = v
         if hasOp { tokens = [] }
@@ -234,10 +295,8 @@ final class Calculator {
     /// Returns false (and changes nothing) when the text isn't a finite number.
     @discardableResult
     func paste(_ raw: String) -> Bool {
-        var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        s.removeAll { $0 == "," || $0 == " " || "$€£¥".contains($0) }
-        if s.hasPrefix("+") { s.removeFirst() }
-        guard !s.isEmpty, let v = Double(s), v.isFinite else { return false }
+        guard let s = Self.plainNumberText(raw, decimalSeparator: decimalSeparator),
+              let v = Double(s), v.isFinite else { return false }
         let isPlain = s.allSatisfy { $0.isASCII && ($0.isNumber || $0 == "." || $0 == "-") }
             && s.filter(\.isNumber).count <= 15
         var operand = isPlain ? s : Self.plainNumber(v)
@@ -252,7 +311,57 @@ final class Calculator {
 
     private static func plainNumber(_ d: Double) -> String {
         if d == d.rounded() && abs(d) < 1e15 { return String(format: "%.0f", d) }
-        return d.formatted(.number.precision(.significantDigits(1...15)).grouping(.never))
+        return d.formatted(.number.precision(.significantDigits(1...15)).grouping(.never).locale(posix))
+    }
+
+    private static let posix = Locale(identifier: "en_US_POSIX")
+
+    /// Turns pasted text ("$1,234.50", "1.234,56", "2,5", "1 234,5") into a plain number
+    /// string with "." as the decimal point. Returns nil when no number is left.
+    ///
+    /// When both "." and "," appear, the last one is the decimal point. When only one
+    /// appears once, it's the decimal point if it's the region's, or if it isn't followed
+    /// by exactly three digits; otherwise it groups thousands.
+    static func plainNumberText(_ raw: String, decimalSeparator: String) -> String? {
+        var chars: [Character] = []
+        for ch in raw {
+            guard let scalar = ch.unicodeScalars.first, ch.unicodeScalars.count == 1 else { continue }
+            if scalar.properties.numericType == .decimal, let d = ch.wholeNumberValue {
+                chars.append(Character(String(d)))           // any script's digits → 0-9
+            } else if ch == "٫" {
+                chars.append(".")                             // Arabic decimal separator
+            } else if ch == "٬" || ch == "'" || ch == "’" || ch.isWhitespace
+                        || scalar.properties.generalCategory == .currencySymbol {
+                continue                                      // grouping, spacing, currency
+            } else if ch == "−" {
+                chars.append("-")
+            } else {
+                chars.append(ch)
+            }
+        }
+        var s = String(chars)
+        if s.hasPrefix("+") { s.removeFirst() }
+
+        let dots = s.filter { $0 == "." }.count
+        let commas = s.filter { $0 == "," }.count
+        var decimal: Character? = nil
+        if dots > 0 && commas > 0 {
+            decimal = s.last { $0 == "." || $0 == "," }
+            if s.filter({ $0 == decimal }).count > 1 { return nil }
+        } else if dots + commas == 1 {
+            let sep: Character = dots == 1 ? "." : ","
+            let parts = s.split(separator: sep, omittingEmptySubsequences: false)
+            let whole = parts[0].filter(\.isNumber)
+            let afterIsThreeDigits = parts[1].count == 3 && parts[1].allSatisfy(\.isNumber)
+            if String(sep) == decimalSeparator || !afterIsThreeDigits || whole.isEmpty || whole == "0" {
+                decimal = sep
+            }
+        }
+        s = String(s.compactMap { ch -> Character? in
+            if ch == decimal { return "." }
+            return (ch == "." || ch == ",") ? nil : ch
+        })
+        return s.isEmpty ? nil : s
     }
 
     func clearHistory() {
@@ -302,7 +411,7 @@ final class Calculator {
             case " ":
                 flushNumber()
             case ",":
-                continue
+                continue  // grouping in entries saved before tokens were stored
             case "0"..."9", ".":
                 buffer.append(ch)
             case "-":
@@ -440,9 +549,10 @@ final class Calculator {
             let r = (d * factor).rounded() / factor
             return String(format: "%.\(places)f", r)
         }
-        return d.formatted(.number.precision(.significantDigits(1...15)).grouping(.never))
+        return d.formatted(.number.precision(.significantDigits(1...15)).grouping(.never).locale(Self.posix))
     }
 
+    /// A plain number string in the region's style: grouped, with its decimal separator.
     func displayFormat(_ s: String) -> String {
         let negative = s.hasPrefix("-")
         let body = negative ? String(s.dropFirst()) : s
@@ -452,12 +562,12 @@ final class Calculator {
         let fracPart = parts.count > 1 ? parts[1] : ""
         let groupedInt: String
         if let intVal = Int(intPart) ?? (intPart.isEmpty ? 0 : nil) {
-            groupedInt = intVal.formatted(.number.grouping(.automatic))
+            groupedInt = intVal.formatted(.number.grouping(.automatic).locale(numberLocale))
         } else if intPart.allSatisfy({ $0.isASCII && $0.isNumber }) {
             // Too large for Int: group by hand.
             var chars: [Character] = []
             for (i, ch) in intPart.reversed().enumerated() {
-                if i > 0 && i % 3 == 0 { chars.append(",") }
+                if i > 0 && i % 3 == 0 { chars.append(contentsOf: groupingSeparator.reversed()) }
                 chars.append(ch)
             }
             groupedInt = String(chars.reversed())
@@ -466,7 +576,7 @@ final class Calculator {
         }
         var out = groupedInt
         if !fracPart.isEmpty || trailingDot {
-            out += "." + fracPart
+            out += decimalSeparator + fracPart
         }
         if negative { out = "-" + out }
         return out
@@ -481,15 +591,16 @@ final class Calculator {
             let r = (d * factor).rounded() / factor
             return abs(d - r) > 1e-12
         }
-        let capped = d.formatted(.number.precision(.significantDigits(1...15)).grouping(.never))
+        let capped = d.formatted(.number.precision(.significantDigits(1...15)).grouping(.never).locale(Self.posix))
         if let back = Double(capped) {
             return abs(d - back) > 1e-12
         }
         return false
     }
 
-    private func format(_ d: Double) -> String {
-        let text = displayFormat(formatNumber(d))
+    /// A result in plain form, led by "≈ " when it was rounded.
+    private func plain(_ d: Double) -> String {
+        let text = formatNumber(d)
         return wasRounded(d) ? "≈ \(text)" : text
     }
 

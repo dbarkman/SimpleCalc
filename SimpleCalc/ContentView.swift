@@ -33,7 +33,7 @@ struct ContentView: View {
         }
         .onChange(of: decimalPlaces) { _, new in calc.decimalPlaces = new }
         .onKeyPress(phases: .down) { press in handleKey(press) }
-        .onCopyCommand { [NSItemProvider(object: copyText as NSString)] }
+        .onCopyCommand { [NSItemProvider(object: calc.copyText as NSString)] }
         .onPasteCommand(of: [.plainText]) { _ in pasteIntoDisplay() }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -108,7 +108,7 @@ struct ContentView: View {
         case "0"..."9":
             calc.digit(Int(String(ch)) ?? 0)
             return .handled
-        case ".":
+        case ".", ",":  // a comma is the numpad's decimal key on many European layouts
             calc.decimal()
             return .handled
         case "+":
@@ -141,13 +141,6 @@ struct ContentView: View {
         default:
             return .ignored
         }
-    }
-
-    /// The display as a plain number: no `≈` and no grouping commas.
-    private var copyText: String {
-        calc.display
-            .replacingOccurrences(of: "≈ ", with: "")
-            .replacingOccurrences(of: ",", with: "")
     }
 
     private func pasteIntoDisplay() {
@@ -223,7 +216,7 @@ private struct ButtonGrid: View {
             }
             GridRow {
                 CalcButton(label: "0") { calc.digit(0) }
-                CalcButton(label: ".") { calc.decimal() }
+                CalcButton(label: calc.decimalSeparator) { calc.decimal() }
                 CalcButton(label: "⌫", role: .utility) { calc.backspace() }
                 CalcButton(label: "=", role: .equals) { calc.equals() }
             }
@@ -287,8 +280,8 @@ private struct HistoryPanel: View {
         let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if !q.isEmpty {
             entries = entries.filter {
-                $0.expression.lowercased().contains(q)
-                    || $0.result.lowercased().contains(q)
+                calc.expressionText(for: $0).lowercased().contains(q)
+                    || calc.resultText(for: $0).lowercased().contains(q)
                     || $0.note.lowercased().contains(q)
             }
         }
@@ -420,7 +413,7 @@ private struct HistoryPanel: View {
 
     private func groupHeader(date: Date, entries: [Calculator.HistoryEntry]) -> some View {
         let subtotal = entries.reduce(0.0) { acc, e in
-            acc + (Double(e.result.replacingOccurrences(of: "≈ ", with: "").replacingOccurrences(of: ",", with: "")) ?? 0)
+            acc + (Calculator.value(ofResult: e.result) ?? 0)
         }
         return HStack {
             Text(date.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
@@ -451,10 +444,10 @@ private struct HistoryPanel: View {
                 .help(entry.favorite ? "Unfavorite" : "Favorite")
 
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(entry.expression)
+                    Text(calc.expressionText(for: entry))
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    Text(entry.result)
+                    Text(calc.resultText(for: entry))
                         .font(.system(.body, design: .rounded).monospacedDigit())
                         .fontWeight(.semibold)
                 }
@@ -518,9 +511,10 @@ private struct HistoryPanel: View {
 
     private func formatSubtotal(_ v: Double) -> String {
         if v == v.rounded() && abs(v) < 1e15 {
-            return Int(v).formatted(.number.grouping(.automatic))
+            return calc.displayFormat(String(format: "%.0f", v))
         }
-        return v.formatted(.number.precision(.fractionLength(0...4)).grouping(.automatic))
+        return calc.displayFormat(String(format: "%.4f", v)
+            .replacingOccurrences(of: #"\.?0+$"#, with: "", options: .regularExpression))
     }
 
     private func exportCSV() {
@@ -532,8 +526,8 @@ private struct HistoryPanel: View {
         let fmt = ISO8601DateFormatter()
         for entry in filtered {
             // Result as a plain number (no ≈ or grouping) so spreadsheets can sum it.
-            let result = entry.result.replacingOccurrences(of: "≈ ", with: "").replacingOccurrences(of: ",", with: "")
-            let cells = [fmt.string(from: entry.date), entry.expression, result, entry.favorite ? "yes" : "no", entry.note]
+            let result = Calculator.plainResult(entry.result)
+            let cells = [fmt.string(from: entry.date), calc.expressionText(for: entry), result, entry.favorite ? "yes" : "no", entry.note]
             csv += cells.map { csvEscape($0) }.joined(separator: ",") + "\n"
         }
         try? csv.write(to: url, atomically: true, encoding: .utf8)
@@ -552,7 +546,7 @@ private struct HistoryPanel: View {
         panel.allowedContentTypes = [.pdf]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         let entries = filtered
-        let pdfContent = HistoryPDFView(entries: entries)
+        let pdfContent = HistoryPDFView(entries: entries, calc: calc)
             .frame(width: 612)
             .padding(36)
         let renderer = ImageRenderer(content: pdfContent)
@@ -578,6 +572,7 @@ private struct HistoryPanel: View {
 
 private struct HistoryPDFView: View {
     let entries: [Calculator.HistoryEntry]
+    let calc: Calculator
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("SimpleCalc History")
@@ -592,8 +587,8 @@ private struct HistoryPDFView: View {
                         Image(systemName: "star.fill").foregroundStyle(.yellow)
                     }
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(e.expression).font(.body)
-                        Text("= \(e.result)").font(.body.bold())
+                        Text(calc.expressionText(for: e)).font(.body)
+                        Text("= \(calc.resultText(for: e))").font(.body.bold())
                         if !e.note.isEmpty {
                             Text(e.note).font(.caption).foregroundStyle(.secondary)
                         }

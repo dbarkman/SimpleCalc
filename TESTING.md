@@ -186,6 +186,21 @@ Copy the "Clipboard" text from TextEdit first.
 | 13.16 | ⋯ → Clear History… → Cancel | Nothing removed |
 | 13.17 | ⋯ → Clear History… → Clear | "No history"; Clear History is greyed out afterwards |
 
+## 13a. Region number style
+
+Set System Settings ▸ General ▸ Language & Region ▸ Region to Germany (or launch with
+`open -n SimpleCalc.app --args -AppleLocale de_DE`), then reopen SimpleCalc.
+
+| # | Step | Expected |
+|---|---|---|
+| 13a.1 | Look at the keypad | Decimal key shows `,` |
+| 13a.2 | Type `1234,5` (comma key) | Display `1.234,5` |
+| 13a.3 | `+ 1 =` | `1.235,5` |
+| 13a.4 | ⌘C | Clipboard `1235,5` |
+| 13a.5 | Paste `1.234,56` | Display `1.234,56` |
+| 13a.6 | Open History | Entries, including older ones, show `,` decimals; the day's Σ total is right |
+| 13a.7 | Export CSV | Result column is plain (`1235.5`) |
+
 ## 14. Known limits (not bugs)
 
 - Results beyond ~15–16 significant digits lose precision (`99999999*99999999` shows

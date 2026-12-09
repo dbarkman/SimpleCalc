@@ -1,5 +1,12 @@
+import Foundation
 import Testing
 @testable import SimpleCalc
+
+extension Locale {
+    static let us = Locale(identifier: "en_US")
+    static let germany = Locale(identifier: "de_DE")
+    static let france = Locale(identifier: "fr_FR")
+}
 
 @Suite("Calculator math")
 struct CalculatorTests {
@@ -7,31 +14,31 @@ struct CalculatorTests {
     // MARK: Basic ops
 
     @Test func add() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(2); c.setOp(.add); c.digit(3); c.equals()
         #expect(c.display == "5")
     }
 
     @Test func subtract() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(9); c.setOp(.sub); c.digit(4); c.equals()
         #expect(c.display == "5")
     }
 
     @Test func multiply() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(6); c.setOp(.mul); c.digit(7); c.equals()
         #expect(c.display == "42")
     }
 
     @Test func divide() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(8); c.setOp(.div); c.digit(2); c.equals()
         #expect(c.display == "4")
     }
 
     @Test func divideByZero() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(5); c.setOp(.div); c.digit(0); c.equals()
         #expect(c.display == "Error")
     }
@@ -39,19 +46,19 @@ struct CalculatorTests {
     // MARK: Multi-digit + chained
 
     @Test func multiDigitAdd() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(2); c.digit(4); c.setOp(.add); c.digit(8); c.equals()
         #expect(c.display == "32")
     }
 
     @Test func reportedBug_1_plus_24_plus_8() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(1); c.setOp(.add); c.digit(2); c.digit(4); c.setOp(.add); c.digit(8); c.equals()
         #expect(c.display == "33", "1 + 24 + 8 must equal 33 (reported by user)")
     }
 
     @Test func chainedFiveTerms() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(1); c.setOp(.add)
         c.digit(2); c.setOp(.add)
         c.digit(3); c.setOp(.add)
@@ -61,31 +68,31 @@ struct CalculatorTests {
     }
 
     @Test func precedenceMulBeforeAdd() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(2); c.setOp(.add); c.digit(3); c.setOp(.mul); c.digit(4); c.equals()
         #expect(c.display == "14", "PEMDAS: 2 + 3 * 4 = 14")
     }
 
     @Test func precedenceMulFirst() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(5); c.setOp(.mul); c.digit(5); c.setOp(.add); c.digit(3); c.equals()
         #expect(c.display == "28", "5 * 5 + 3 = 28")
     }
 
     @Test func precedenceAddThenMul() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(3); c.setOp(.add); c.digit(5); c.setOp(.mul); c.digit(5); c.equals()
         #expect(c.display == "28", "3 + 5 * 5 = 28 (not 40)")
     }
 
     @Test func precedenceMultipleMulAndAdd() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(2); c.setOp(.mul); c.digit(3); c.setOp(.add); c.digit(4); c.setOp(.mul); c.digit(5); c.equals()
         #expect(c.display == "26", "2*3 + 4*5 = 26")
     }
 
     @Test func precedenceDivBeforeSub() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(2); c.digit(0); c.setOp(.sub); c.digit(1); c.digit(0); c.setOp(.div); c.digit(2); c.equals()
         #expect(c.display == "15", "20 - 10 / 2 = 15")
     }
@@ -93,25 +100,25 @@ struct CalculatorTests {
     // MARK: Parentheses
 
     @Test func parensOverridePrecedence() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.openParen(); c.digit(2); c.setOp(.add); c.digit(3); c.closeParen(); c.setOp(.mul); c.digit(4); c.equals()
         #expect(c.display == "20", "(2+3)*4 = 20")
     }
 
     @Test func nestedParens() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.openParen(); c.openParen(); c.digit(1); c.setOp(.add); c.digit(2); c.closeParen(); c.setOp(.mul); c.openParen(); c.digit(3); c.setOp(.add); c.digit(4); c.closeParen(); c.closeParen(); c.equals()
         #expect(c.display == "21", "((1+2)*(3+4)) = 21")
     }
 
     @Test func parensMidExpression() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(2); c.setOp(.add); c.openParen(); c.digit(3); c.setOp(.mul); c.digit(4); c.closeParen(); c.equals()
         #expect(c.display == "14", "2 + (3*4) = 14")
     }
 
     @Test func parensImplicitMultiplyAfterNumber() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(5); c.openParen(); c.digit(2); c.setOp(.add); c.digit(3); c.closeParen(); c.equals()
         #expect(c.display == "25", "5(2+3) implicit-mul = 25")
     }
@@ -119,13 +126,13 @@ struct CalculatorTests {
     // MARK: Decimal
 
     @Test func decimalAdd() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(1); c.decimal(); c.digit(5); c.setOp(.add); c.digit(2); c.decimal(); c.digit(5); c.equals()
         #expect(c.display == "4")
     }
 
     @Test func decimalNoDoubleDot() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(1); c.decimal(); c.decimal(); c.digit(5)
         #expect(c.display == "1.5")
     }
@@ -133,7 +140,7 @@ struct CalculatorTests {
     // MARK: Negate / percent
 
     @Test func negateCurrent() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(5); c.negate()
         #expect(c.display == "-5")
         c.negate()
@@ -141,19 +148,19 @@ struct CalculatorTests {
     }
 
     @Test func negateThenAdd() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(5); c.negate(); c.setOp(.add); c.digit(3); c.equals()
         #expect(c.display == "-2")
     }
 
     @Test func percent() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(5); c.digit(0); c.percent()
         #expect(c.display == "0.5")
     }
 
     @Test func percentSubtractsAsFractionOfLhs() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(1); c.digit(0); c.digit(0); c.setOp(.sub); c.digit(2); c.digit(0); c.percent()
         #expect(c.display == "80", "100 - 20% shows running 80 (live eval, no auto-equals)")
         c.equals()
@@ -161,7 +168,7 @@ struct CalculatorTests {
     }
 
     @Test func percentAddsAsFractionOfLhs() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(1); c.digit(0); c.digit(0); c.setOp(.add); c.digit(2); c.digit(0); c.percent()
         #expect(c.display == "120", "100 + 20% shows running 120 (live eval, no auto-equals)")
         c.equals()
@@ -169,7 +176,7 @@ struct CalculatorTests {
     }
 
     @Test func percentMultipliesAsLiteralFraction() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(1); c.digit(0); c.digit(0); c.setOp(.mul); c.digit(2); c.digit(0); c.percent(); c.equals()
         #expect(c.display == "20", "100 × 20% = 20")
     }
@@ -177,7 +184,7 @@ struct CalculatorTests {
     // MARK: Backspace (atom-by-atom)
 
     @Test func backspaceDigitsThenOpThenDigits() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(1); c.setOp(.add); c.digit(2); c.digit(4); c.setOp(.add); c.digit(8)
         #expect(c.expressionText == "1 + 24 + 8")
         c.backspace()
@@ -193,7 +200,7 @@ struct CalculatorTests {
     }
 
     @Test func backspaceClearsToZero() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(7); c.backspace()
         #expect(c.display == "0")
     }
@@ -201,7 +208,7 @@ struct CalculatorTests {
     // MARK: Continue from result
 
     @Test func continueFromLastResult() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(2); c.setOp(.add); c.digit(3); c.equals()
         #expect(c.display == "5")
         c.setOp(.mul); c.digit(4); c.equals()
@@ -209,7 +216,7 @@ struct CalculatorTests {
     }
 
     @Test func digitAfterEqualsRestarts() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(2); c.setOp(.add); c.digit(3); c.equals()
         c.digit(9)
         #expect(c.display == "9")
@@ -219,7 +226,7 @@ struct CalculatorTests {
     // MARK: Clear
 
     @Test func clearWipesEverything() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(1); c.setOp(.add); c.digit(2); c.clear()
         #expect(c.display == "0")
         #expect(c.expressionText == "")
@@ -228,7 +235,7 @@ struct CalculatorTests {
     // MARK: Op replacement
 
     @Test func consecutiveOpReplacesLast() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(5); c.setOp(.add); c.setOp(.mul); c.digit(3); c.equals()
         #expect(c.display == "15", "5 +(replaced by ×) 3 = 15")
     }
@@ -236,7 +243,7 @@ struct CalculatorTests {
     // MARK: Regression — reported bug 2026-05-14
 
     @Test func reportedBug_BackspaceThroughOpThenContinue() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(1); c.setOp(.add); c.digit(2); c.setOp(.add); c.digit(3)
         c.backspace(); c.backspace(); c.backspace()
         c.digit(4); c.setOp(.add); c.digit(8); c.equals()
@@ -244,7 +251,7 @@ struct CalculatorTests {
     }
 
     @Test func droppedBackspaceMustNotProduceAdjacentNumbers() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(1); c.setOp(.add); c.digit(2); c.setOp(.add); c.digit(3)
         c.backspace(); c.backspace()
         c.digit(4); c.setOp(.add); c.digit(8); c.equals()
@@ -252,7 +259,7 @@ struct CalculatorTests {
     }
 
     @Test func backspaceTrailingOpRevealsPreviousOperand() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(1); c.setOp(.add); c.digit(2); c.setOp(.add)
         #expect(c.display == "3", "After '1 + 2 +', display shows running result 3")
         c.backspace()
@@ -262,7 +269,7 @@ struct CalculatorTests {
     // MARK: Paste
 
     @Test func pasteKeepsPendingExpression() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(1); c.digit(2); c.setOp(.add)
         #expect(c.paste("3"))
         c.equals()
@@ -270,28 +277,28 @@ struct CalculatorTests {
     }
 
     @Test func pasteReplacesTypedOperand() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(1); c.digit(2); c.setOp(.add); c.digit(4); c.digit(5)
         c.paste("3"); c.equals()
         #expect(c.display == "15")
     }
 
     @Test func pasteAfterResultStartsFresh() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(5); c.setOp(.add); c.digit(3); c.equals()
         c.paste("2"); c.setOp(.add); c.digit(1); c.equals()
         #expect(c.display == "3")
     }
 
     @Test func pasteAfterCloseParenMultiplies() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.openParen(); c.digit(2); c.setOp(.add); c.digit(3); c.closeParen()
         c.paste("4"); c.equals()
         #expect(c.display == "20")
     }
 
     @Test func pasteCleansFormatting() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.paste(" $1,234.50 \n")
         #expect(c.display == "1,234.50")
         c.paste("+5"); #expect(c.display == "5")
@@ -300,14 +307,14 @@ struct CalculatorTests {
     }
 
     @Test func pasteScientificAndLongNumbers() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.paste("1e5"); #expect(c.display == "100,000")
         c.paste("1e20"); #expect(c.display == "100,000,000,000,000,000,000")
         c.paste("12345678901234567"); #expect(c.display == "12,345,678,901,234,600", "rounded to 15 significant digits, never truncated")
     }
 
     @Test func pasteRejectsNonNumbers() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(9)
         for junk in ["abc", "nan", "inf", "(2+3)", "", "  "] {
             #expect(!c.paste(junk), "\(junk) must be rejected")
@@ -318,13 +325,13 @@ struct CalculatorTests {
     // MARK: Parentheses edge cases
 
     @Test func unmatchedCloseParenIgnored() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(2); c.setOp(.add); c.digit(3); c.closeParen(); c.equals()
         #expect(c.display == "5")
     }
 
     @Test func closeParenAfterOperatorIgnored() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.openParen(); c.digit(2); c.setOp(.add); c.closeParen(); c.digit(3); c.closeParen(); c.equals()
         #expect(c.display == "5")
     }
@@ -332,7 +339,7 @@ struct CalculatorTests {
     // MARK: Error state
 
     @Test func operatorAfterErrorIgnored() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.digit(5); c.setOp(.div); c.digit(0); c.equals()
         c.setOp(.add)
         #expect(c.display == "Error")
@@ -343,7 +350,7 @@ struct CalculatorTests {
     // MARK: History reload
 
     @Test func loadEntryShowsResult() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         c.loadEntry(Calculator.HistoryEntry(expression: "1,234 × 2", result: "2,468"))
         #expect(c.display == "2,468")
         #expect(c.expressionText == "1,234 × 2")
@@ -354,11 +361,121 @@ struct CalculatorTests {
     // MARK: Display grouping
 
     @Test func hugeResultIsGrouped() {
-        let c = Calculator()
+        let c = Calculator(locale: .us)
         for _ in 0..<10 { c.digit(9) }
         c.setOp(.mul)
         for _ in 0..<10 { c.digit(9) }
         c.equals()
         #expect(c.display == "99,999,999,980,000,000,000")
+    }
+}
+
+@Suite("Regional number formats")
+struct RegionTests {
+
+    /// Types a plain number like "1234.5" on the keypad.
+    private func type(_ s: String, into c: Calculator) {
+        for ch in s {
+            if ch == "." { c.decimal() } else { c.digit(Int(String(ch))!) }
+        }
+    }
+
+    @Test func germanDisplayUsesCommaDecimalAndDotGrouping() {
+        let c = Calculator(locale: .germany)
+        type("1234.5", into: c)
+        #expect(c.display == "1.234,5")
+        #expect(c.decimalSeparator == ",")
+        c.setOp(.add); c.digit(1); c.equals()
+        #expect(c.display == "1.235,5")
+    }
+
+    @Test func frenchDisplayUsesSpaceGrouping() {
+        let c = Calculator(locale: .france)
+        type("1234567.25", into: c)
+        #expect(c.display == "1\u{202F}234\u{202F}567,25")
+    }
+
+    @Test func longResultInGermany() {
+        let c = Calculator(locale: .germany)
+        c.digit(1); c.setOp(.div); c.digit(3); c.equals()
+        #expect(c.display == "0,333333333333333")
+        c.decimalPlaces = 2
+        #expect(c.display == "≈ 0,33")
+    }
+
+    @Test func resultChainsInGermany() {
+        let c = Calculator(locale: .germany)
+        c.digit(1); c.digit(0); c.setOp(.div); c.digit(4); c.equals()
+        c.setOp(.mul); c.digit(2); c.equals()
+        #expect(c.display == "5")
+    }
+
+    @Test func copyUsesRegionDecimalWithoutGrouping() {
+        let de = Calculator(locale: .germany)
+        type("1234.5", into: de)
+        #expect(de.copyText == "1234,5")
+        let us = Calculator(locale: .us)
+        type("1234.5", into: us)
+        #expect(us.copyText == "1234.5")
+    }
+
+    @Test func historyStoresPlainResultAndShowsRegionStyle() {
+        let c = Calculator(locale: .germany)
+        c.digit(1); c.digit(0); c.setOp(.div); c.digit(4); c.equals()
+        let entry = c.history[0]
+        #expect(entry.result == "2.5")
+        #expect(c.resultText(for: entry) == "2,5")
+        #expect(Calculator.value(ofResult: entry.result) == 2.5)
+        #expect(Calculator.plainResult(entry.result) == "2.5")
+    }
+
+    @Test func historyExpressionFollowsRegion() {
+        let c = Calculator(locale: .us)
+        type("1234.5", into: c); c.setOp(.add); c.digit(1); c.equals()
+        let entry = c.history[0]
+        #expect(c.expressionText(for: entry) == "1,234.5 + 1")
+        c.locale = .germany
+        #expect(c.expressionText(for: entry) == "1.234,5 + 1")
+        #expect(c.resultText(for: entry) == "1.235,5")
+    }
+
+    @Test func oldGroupedHistoryResultsStillWork() {
+        let c = Calculator(locale: .germany)
+        let old = Calculator.HistoryEntry(expression: "1,234 × 2", result: "≈ 2,468.25")
+        #expect(Calculator.value(ofResult: old.result) == 2468.25)
+        #expect(c.resultText(for: old) == "≈ 2.468,25")
+    }
+
+    @Test func germanPaste() {
+        let c = Calculator(locale: .germany)
+        c.paste("1.234,56"); #expect(c.display == "1.234,56")
+        c.paste("2,5"); #expect(c.display == "2,5")
+        c.paste("1.234"); #expect(c.display == "1.234", "a lone dot before three digits groups thousands")
+        c.paste("0.125"); #expect(c.display == "0,125")
+        c.paste("12,5 €"); #expect(c.display == "12,5")
+    }
+
+    @Test func usPasteOfOtherStyles() {
+        let c = Calculator(locale: .us)
+        c.paste("1.234,56"); #expect(c.display == "1,234.56")
+        c.paste("2,5"); #expect(c.display == "2.5")
+        c.paste("1,234"); #expect(c.display == "1,234")
+        c.paste("1\u{202F}234,5"); #expect(c.display == "1,234.5")
+        c.paste("1'234.50"); #expect(c.display == "1,234.50")
+        c.paste("١٢٣٫٥"); #expect(c.display == "123.5", "Arabic-Indic digits")
+        c.paste("−7"); #expect(c.display == "-7")
+    }
+
+    @Test func pasteRejectsTwoDecimalPoints() {
+        let c = Calculator(locale: .us)
+        c.digit(9)
+        #expect(!c.paste("1,2.3.4"))
+        #expect(c.display == "9")
+    }
+
+    @Test func arabicRegionKeepsWesternDigits() {
+        let c = Calculator(locale: Locale(identifier: "ar_EG"))
+        type("1234", into: c)
+        #expect(c.display.allSatisfy { $0.isASCII || !$0.isNumber })
     }
 }
